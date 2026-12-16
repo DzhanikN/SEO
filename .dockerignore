@@ -6,6 +6,14 @@
 !storage.py
 !monitor.py
 !integrations.py
+!assistant_api.py
+!assistant_engine.py
+!assistant_prompt.py
+!workspace_store.py
+!verification.py
+!assistant.js
+!assistant.css
+!html_editor.js
 !index.html
 !ui.js
 !ui.css
@@ -14,6 +22,8 @@
 !docs/
 docs/*
 !docs/YANDEX.md
+!docs/ASSISTANT.md
+!docs/VERIFICATION.md
 !docs/SEO.html
 !llm/
 llm/*
@@ -23,3 +33,4 @@ llm/*
 !llm/STRATEGY.md
 !llm/OUTPUT.md
 !llm/BRIEF.md
+!llm/ASSISTANT.md

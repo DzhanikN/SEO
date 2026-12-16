@@ -84,11 +84,15 @@ class Page(HTMLParser):
         super().__init__()
         self.links, self.canonical, self.h1, self.directives = [], [], [], []
         self.contact_warnings = []
+        self.excerpt = ""
+        self.omit = []
         self.title = self.description = self.capture = ""
         self.feed(body)
         self.close()
 
     def handle_starttag(self, tag, attrs):
+        if tag in ("script", "style", "template", "noscript", "form", "svg", "nav", "footer", "textarea"):
+            self.omit.append(tag)
         a = {k: v or "" for k, v in attrs}
         href = a.get("href", "").strip()
         if tag in ("title", "h1"):
@@ -113,14 +117,22 @@ class Page(HTMLParser):
                 self.directives.append(name + ": " + content)
 
     def handle_data(self, data):
+        if not self.omit and self.capture != "title" and len(self.excerpt) < 1200:
+            self.excerpt = (self.excerpt + " " + " ".join(data[:2400].split())).strip()[:1200]
         if self.capture == "title":
             self.title += data
         elif self.capture == "h1":
             self.h1[-1] += data + " "
 
     def handle_endtag(self, tag):
+        if self.omit and tag == self.omit[-1]:
+            self.omit.pop()
         if tag == self.capture:
             self.capture = ""
+
+    def sample(self):
+        text = re.sub(r"\S+@\S+", "[почта]", self.excerpt)
+        return re.sub(r"(?:\+?\d[\s().-]*){8,}", "[номер] ", text).strip()
 
 
 def parse_map(body):
@@ -133,7 +145,7 @@ def parse_map(body):
     return kind, [(node.text or "").strip() for node in tree.findall("./*/{*}loc") if node.text]
 
 
-def audit(site, region, limit=8, get=fetch, pause=0.4):
+def audit(site, region, limit=8, get=fetch, pause=0.4, *, home_only=False):
     start = clean_url(site)
     if urlsplit(start).path != "/":
         raise ValueError("Введите адрес главной страницы без пути.")
@@ -204,6 +216,15 @@ def audit(site, region, limit=8, get=fetch, pause=0.4):
         raise ValueError(f"Главная не вернула HTML с кодом 200 · HTTP {home.code}")
     root = urljoin(home.url, "/")
     out["site"] = home.url
+    if home_only:
+        page = Page(home.body)
+        summary = "\n".join(filter(None, [
+            " ".join(page.title.split())[:180], page.description[:280],
+            " · ".join(" ".join(h.split())[:140] for h in page.h1[:3]), page.sample()[:650]
+        ]))
+        if not summary:
+            raise ValueError("В исходном HTML главной страницы нет текста для сравнения.")
+        return dict(site=start, date=out["date"], summary=summary)
     out["tilda"] = "t-records" in home.body and "tildacdn" in home.body
     for scheme in ("https", "http"):
         for host in hosts:
@@ -242,6 +263,7 @@ def audit(site, region, limit=8, get=fetch, pause=0.4):
                 maps.extend(locs)
                 continue
             old = sum(u.startswith("http:") for u in locs)
+            out["maps"][-1]["http_count"] = old
             if old and root.startswith("https:"):
                 task(1, "Исправить адреса в карте сайта", "Включить в карту основные HTTPS-адреса с ответом 200.", f"{url} · HTTP-адресов {old} из {len(locs)}")
             for u in locs:
@@ -287,8 +309,10 @@ def audit(site, region, limit=8, get=fetch, pause=0.4):
             directives = " ".join([r.robots] + page.directives).strip()
             canonical = urljoin(r.url, page.canonical[0]) if page.canonical else ""
             item.update(title=title, description=page.description[:400], h1=[" ".join(h.split())[:250] for h in page.h1[:6]],
-                        canonical=canonical[:500], directives=directives[:300])
-            if re.search(r"\b(noindex|none)\b", directives, re.I):
+                        canonical=canonical[:500], directives=directives[:300], canonical_count=len(page.canonical),
+                        noindex=bool(re.search(r"\b(noindex|none)\b", directives, re.I)),
+                        contact_warnings=page.contact_warnings[:10], excerpt=page.sample())
+            if item["noindex"]:
                 task(1, "Проверить запрет индексации", "Уточнить, для какого робота действует запрет. Снять его только с нужных для поиска страниц.", r.url + " · " + directives[:100])
             if len(page.canonical) > 1 or (canonical and clean_compare(canonical) != r.url):
                 task(1 if canonical.startswith("http:") and r.url.startswith("https:") else 2,

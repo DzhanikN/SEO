@@ -70,7 +70,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS one_active ON runs(project_id)
 
 _SUMMARY = "id, project_id, status, created_at, error, listed, pages, urgent"
 _PROJECT = 'id, name, site, region, client_id, page_limit AS "limit", daily, hour, next_run'
-_FIELDS = frozenset(("wm_token", "metrika_token", "counter_id", "folder", "key", "model", "brief"))
+_FIELDS = frozenset(("wm_token", "metrika_token", "counter_id", "folder", "key", "model", "brief", "competitors"))
 _MSK = timezone(timedelta(hours=3))
 _ROUNDS = 600_000
 _RESET = object()

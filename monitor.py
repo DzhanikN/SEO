@@ -6,6 +6,7 @@ import threading
 from copy import deepcopy
 
 import integrations
+from assistant_engine import Assistant
 from audit import audit
 from storage import Store
 
@@ -15,6 +16,7 @@ LOG = logging.getLogger("uvicorn.error")
 class Monitor:
     def __init__(self, store: Store, scan=audit, sync=integrations.sync):
         self.store = store
+        self.assistant = Assistant(store, context)
         self.scan = scan
         self.sync = sync
         self.stop = threading.Event()
@@ -64,7 +66,7 @@ class Monitor:
             error = "Не удалось проверить сайт. Проверьте его доступность и повторите попытку."
         try:
             config = self.store.config(project["id"])
-            # Never pass credentials of a paid generative model to the scheduler.
+            # Analytics adapters have no access to the AI key or private workspace.
             settings = {k: config.get(k, "") for k in ("wm_token", "counter_id", "metrika_token")}
             sources = self.sync(project["site"], settings) if any(settings.values()) else {}
         except Exception:
@@ -75,6 +77,11 @@ class Monitor:
                 if task["title"] == "Проверить присутствие в поиске":
                     task["evidence"] = ["Есть сводка Яндекса. Статус каждого адреса нужно проверить отдельно."]
         self.store.finish(job["id"], report, sources, error)
+        if report is not None:
+            try:
+                self.assistant.after_run(project["id"], job["id"])
+            except Exception as exc:
+                LOG.error("Помощник недоступен (%s). Отчёт сохранён.", type(exc).__name__)
 
 
 def context(store, run, config):

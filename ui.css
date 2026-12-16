@@ -109,7 +109,7 @@ nav.stack{gap:6px;margin:44px 0}
 .site small{margin-top:4px}
 .site .icon{color:var(--pine)}
 .tabs{display:flex;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
-.tabs button{border-radius:0;border:0;border-bottom:3px solid transparent;background:none;color:var(--muted);padding:10px 14px 13px}
+.tabs button{border-radius:0;border:0;border-bottom:3px solid transparent;background:none;color:var(--muted);padding:10px 8px 13px;font-size:14px;gap:6px}
 .tabs button:hover,.tabs .chosen{color:var(--pine);border-color:var(--pine)}
 .schedule{font-size:14px;gap:9px;color:var(--pine)}
 .schedule small{margin-left:auto}

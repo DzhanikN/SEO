@@ -22,3 +22,7 @@ def instructions():
 
 def brief_template():
     return _read("BRIEF.md")
+
+
+def assistant_instructions():
+    return "\n\n".join(_read(name) for name in ("ASSISTANT.md", "EVIDENCE.md", "STRATEGY.md"))

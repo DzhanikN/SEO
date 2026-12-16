@@ -204,7 +204,10 @@ def messages(report):
 
 def advice(report: dict, config: dict) -> str:
     """One explicit, potentially billable AI Studio call. Raise a safe ValueError on failure."""
-    prepared = messages(report)
+    return complete(messages(report), config)
+
+
+def complete(prepared: list, config: dict, *, max_tokens=1800) -> str:
     try:
         folder = (config.get("folder") or "").strip()
         model = (config.get("model") or MODEL).strip()
@@ -212,7 +215,7 @@ def advice(report: dict, config: dict) -> str:
             raise _Error("Укажите идентификатор каталога AI Studio.")
         if not re.fullmatch(r"[\w./-]{1,100}", model, re.ASCII):
             raise _Error("Введите имя модели без gpt:// и каталога.")
-        payload = {"model": f"gpt://{folder}/{model}", "max_tokens": 1800,
+        payload = {"model": f"gpt://{folder}/{model}", "max_tokens": max_tokens,
                    "messages": prepared}
         data = _call(AI, "/v1/chat/completions", config.get("key"), folder=folder, payload=payload)
         choice = data["choices"][0]

@@ -12,7 +12,21 @@ const scratch = fs.mkdtempSync(path.join(output, "case-"));
 const py = path.resolve(root, process.platform === "win32" ? ".venv/Scripts/python.exe" : ".venv/bin/python");
 const port = String(23000 + crypto.randomInt(3000));
 const url = "http://127.0.0.1:" + port;
-const stub = "import app, api, json; from monitor import Monitor; api.Monitor=lambda db:Monitor(db,scan=lambda *a:json.loads(app.ROOT.joinpath('example.json').read_text(encoding='utf-8'))); app.main()";
+const stub = String.raw`
+import app, api, json, integrations
+from monitor import Monitor
+api.Monitor=lambda db:Monitor(db,scan=lambda *a:json.loads(app.ROOT.joinpath('example.json').read_text(encoding='utf-8')))
+def offline(*args, **kwargs):
+    response = dict(answer="Title: Справочник\nDescription: Обзор & примеры\nH1: <Тест>", summary="Подготовить руководство",
+                    tasks=[dict(title="Подготовить инструкцию", detail="Написать текст", check="Проверить публикацию", priority=2)])
+    if json.loads(kwargs["payload"]["messages"][1]["content"]).get("command") == "plan":
+        response["answer"] = ("Сначала проверьте страницу /guide. Она открывается, но на ней стоит noindex. "
+                              "Эта директива просит поисковики не включать страницу в поиск.\n\n"
+                              "Уточните у владельца, публичная ли это инструкция. Если да, согласуйте снятие запрета и повторите проверку.")
+    return {"choices":[{"message":{"content":json.dumps(response)}}]}
+integrations._call = offline
+app.main()
+`;
 const app = spawn(py, ["-c", stub, "--no-browser"], {cwd:root, windowsHide:true,
   env:{...process.env,INDEX_DATA:scratch,INDEX_KEYS:scratch,INDEX_MODE:"local",INDEX_PORT:port,PYTHONIOENCODING:"utf-8"}});
 let code;
@@ -98,6 +112,19 @@ async function run(){
   await page.getByRole("checkbox").check();
   await name("hour").fill(String((new Date().getUTCHours()+5)%24));
   await press("Создать проект");
+  await button("Подключить ИИ").waitFor();
+  assert.ok((await page.request.get(url+"/assistant-guide")).ok());
+  await shot("empty-ai");
+  await press("Память");
+  await page.getByRole("dialog").locator("textarea").fill("Закрытый контекст редактора");
+  await press("Сохранить память");
+  await page.getByRole("dialog").waitFor({state:"hidden"});
+  await press("Новая задача");
+  await name("title").fill("Проверить обращения");
+  await press("Создать задачу");
+  await page.getByText("Проверить обращения",{exact:true}).waitFor();
+  await press("Взять в работу");
+  await button("На проверку").waitFor();
   await press("Бриф для ИИ");
   await press("Вставить шаблон");
   assert.ok((await name("text").inputValue()).includes("аудитория"));
@@ -109,10 +136,49 @@ async function run(){
   await name("key").waitFor();
   await checkSecret("key");
   await shot("integrations");
+  await name("folder").fill("demo_folder");
+  await name("key").fill("test-offline-key");
+  await name("key").locator("xpath=ancestor::form").getByRole("button",{name:"Сохранить",exact:true}).click();
+  await button("Удалить ключ").waitFor();
   const link = page.locator('a[href="/guide"]');
   assert.ok((await page.request.get(await link.getAttribute("href").then(s=>url+s))).ok());
-  await press("Обзор");
+  await press("ИИ-помощник");
   await press("Запустить проверку");
+  await button("Открыть отчёт").waitFor();
+  await press("Составить план");
+  await press("Что получит ИИ");
+  await page.getByRole("dialog").getByText(/Закрытый контекст редактора/).waitFor();
+  assert.ok(!(await page.getByRole("dialog").innerText()).includes("test-offline-key"));
+  await press("Закрыть");
+  await press("Отправить");
+  await page.getByText("Подготовить инструкцию",{exact:true}).waitFor();
+  await button("1. Подготовить инструкцию").waitFor();
+  await page.evaluate(()=>window.scrollTo(0,0));
+  await page.locator("#toast").waitFor({state:"hidden"});
+  await shot("assistant");
+  await page.setViewportSize({width:375,height:890});
+  await shot("assistant-mobile");
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await page.setViewportSize({width:1360,height:940});
+  await press("Настроить");
+  await name("auto").check();
+  await press("Сохранить");
+  await page.getByRole("dialog").waitFor({state:"hidden"});
+  await press("Запустить проверку");
+  await page.getByText("Автоплан после проверки №2",{exact:true}).waitFor();
+  assert.equal(await page.locator(".ai-card").getByText("Подготовить инструкцию",{exact:true}).count(),1);
+  await name("mode").selectOption("fix");
+  await press("Отправить");
+  await page.locator(".ai-entry").getByRole("button",{name:"Правка HTML"}).click();
+  await page.locator('input[type=file]').setInputFiles({name:"index.html",mimeType:"text/html",
+    buffer:Buffer.from('<!doctype html><html><head><title>Old</title><meta name="description" content="X"></head><body><h1 class="name">Test</h1><script>let x = "<h1>Keep</h1>";</script></body></html>')});
+  await press("Показать изменения");
+  const updated = page.waitForEvent("download");
+  await press("Подтвердить и скачать копию");
+  const html = fs.readFileSync(await (await updated).path(),"utf8");
+  assert.ok(html.includes("<title>Справочник</title>") && html.includes('content="Обзор &amp; примеры"') &&
+    html.includes('<h1 class="name">&lt;Тест&gt;</h1>') && html.includes('let x = "<h1>Keep</h1>"'));
+  await press("Обзор");
   await button("Скачать HTML").waitFor({timeout:150000});
   await press("Что увидит ИИ");
   await page.getByRole("dialog").getByText(/Тест брифа для справочного портала/).waitFor();
@@ -122,6 +188,7 @@ async function run(){
   const downloaded = page.waitForEvent("download");
   await press("Скачать HTML");
   const report = fs.readFileSync(await (await downloaded).path(),"utf8");
+  assert.ok(!report.includes("Спросить ИИ") && !report.includes("Закрытый контекст редактора"));
   assert.ok(!report.includes("Показать страницу в отчёте"));
   assert.ok(report.includes("example.org") && report.includes("План работ") && !report.includes(password) && !report.includes("Тест брифа"));
   await press("История");
@@ -142,6 +209,9 @@ async function run(){
   await page.locator("button.site").click();
   await button("Скачать HTML").waitFor();
   assert.equal(await button("Интеграции").count(),0);
+  assert.equal(await button("ИИ-помощник").count(),0);
+  assert.equal(await button("Правка HTML").count(),0);
+  assert.equal(await button("Спросить ИИ").count(),0);
   assert.equal(await button("Бриф для ИИ").count(),0);
   assert.equal(await button("Что увидит ИИ").count(),0);
   assert.equal(await button("Запустить проверку").count(),0);
@@ -149,7 +219,7 @@ async function run(){
   await shot("mobile");
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   assert.deepEqual(errors,[]);
-  console.log("Passed owner setup, client access, brief, preview, synthetic audit, guide, export, history, mobile.");
+  console.log("Passed setup, admin/client views, memory, tasks, preview, mock AI planning, HTML copy, audit, guide, export, history and mobile.");
 }
 run().catch(e=>{ console.error(e); process.exitCode=1; })
 .finally(async()=>{app.kill(); if(browser) await browser.close();});

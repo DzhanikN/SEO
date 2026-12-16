@@ -11,6 +11,9 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 import markdown
+import assistant_api
+import integrations
+from assistant_engine import Busy
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
@@ -122,7 +125,7 @@ def create_app(store: Store, origin: str, setup_code: str, worker=None, backgrou
     server = origin.startswith("https://")
     cookie = "__Host-index" if server else "index_local_" + str(urlsplit(origin).port)
     worker = worker or Monitor(store)
-    ai_lock = threading.Lock()
+    assistant = worker.assistant
     auth = Attempts()
 
     @asynccontextmanager
@@ -135,7 +138,7 @@ def create_app(store: Store, origin: str, setup_code: str, worker=None, backgrou
             if background:
                 worker.close()
 
-    app = FastAPI(title="Индекс · API", version="1.0.0", lifespan=lifespan,
+    app = FastAPI(title="Индекс · API", version="2.0.0", lifespan=lifespan,
                   docs_url=None, redoc_url=None, openapi_url=None)
 
     @app.middleware("http")
@@ -176,6 +179,14 @@ def create_app(store: Store, origin: str, setup_code: str, worker=None, backgrou
     async def missing(request, exc):
         return failure(404, "Запись не найдена.")
 
+    @app.exception_handler(Busy)
+    async def busy(request, exc):
+        return failure(409, str(exc))
+
+    @app.exception_handler(OverflowError)
+    async def invalid_id(request, exc):
+        return failure(400, "Недопустимый идентификатор.")
+
     def token(request):
         return request.cookies.get(cookie, "")
 
@@ -208,18 +219,41 @@ def create_app(store: Store, origin: str, setup_code: str, worker=None, backgrou
     def js():
         return FileResponse(ROOT / "ui.js", media_type="application/javascript")
 
+    @app.get("/assistant.js")
+    def assistant_js():
+        return FileResponse(ROOT / "assistant.js", media_type="application/javascript")
+
+    @app.get("/assistant.css")
+    def assistant_css():
+        return FileResponse(ROOT / "assistant.css", media_type="text/css")
+
+    @app.get("/html_editor.js")
+    def editor_js():
+        return FileResponse(ROOT / "html_editor.js", media_type="application/javascript")
+
     @app.get("/example")
     def example(who=Depends(admin)):
         return FileResponse(ROOT / "example.json", media_type="application/json")
 
-    @app.get("/guide")
-    def guide(who=Depends(admin)):
-        text = (ROOT / "docs/YANDEX.md").read_text(encoding="utf-8")
+    def guide_page(text, title):
         body = markdown.markdown(text, extensions=["tables", "fenced_code", "sane_lists"])
         return HTMLResponse('<!doctype html><html lang="ru"><meta charset="utf-8">'
                             '<meta name="viewport" content="width=device-width,initial-scale=1">'
-                            '<title>Подключение Яндекса · Индекс</title><link rel="stylesheet" href="/guide.css">'
+                            f'<title>{title} · Индекс</title><link rel="stylesheet" href="/guide.css">'
                             '<main><a href="/">← Вернуться в кабинет</a>' + body + '</main></html>')
+
+    @app.get("/guide")
+    def guide(who=Depends(admin)):
+        text = (ROOT / "docs/YANDEX.md").read_text(encoding="utf-8")
+        return guide_page(text, "Подключение Яндекса")
+
+    @app.get("/assistant-guide")
+    def assistant_guide(who=Depends(admin)):
+        text = (ROOT / "docs/ASSISTANT.md").read_text(encoding="utf-8")
+        text = text.split("## Подключение интерфейса")[0].replace("(YANDEX.md)", "(/guide)")
+        text = text.replace("(VERIFICATION.md)", "(#verification)")
+        checks = (ROOT / "docs/VERIFICATION.md").read_text(encoding="utf-8").split("## Подключение")[0]
+        return guide_page(text + '\n\n<div id="verification"></div>\n\n' + checks, "Как работать с ИИ")
 
     @app.get("/guide.css")
     def guide_css():
@@ -325,7 +359,7 @@ def create_app(store: Store, origin: str, setup_code: str, worker=None, backgrou
 
     @app.post("/api/projects/{pid}/config")
     def write_config(pid: int, data: ConnectionPatch, who=Depends(admin)):
-        store.update_config(pid, data.changes())
+        assistant.connections(pid, data.changes())
         return masked(store.config(pid))
 
     @app.get("/api/projects/{pid}/runs")
@@ -343,6 +377,9 @@ def create_app(store: Store, origin: str, setup_code: str, worker=None, backgrou
     def report(rid: int, who=Depends(user)):
         result = store.run(rid)
         check_access(who, result["project_id"])
+        if who["role"] != "admin" and result["report"]:
+            for page in result["report"].get("pages", []):
+                page.pop("excerpt", None)
         return result
 
     @app.get("/api/runs/{rid}/preview")
@@ -352,11 +389,14 @@ def create_app(store: Store, origin: str, setup_code: str, worker=None, backgrou
 
     @app.post("/api/runs/{rid}/advice")
     def plan(rid: int, who=Depends(admin)):
-        if not ai_lock.acquire(blocking=False):
-            raise HTTPException(409, "Дождитесь завершения предыдущего запроса к модели.")
-        try:
-            return {"answer": generate(store, store.run(rid))}
-        finally:
-            ai_lock.release()
+        run = store.run(rid)
+        pid = run["project_id"]
+        with assistant.exclusive(pid):
+            def send(report, settings):
+                prepared = messages(report)
+                assistant.ws.reserve(pid, rid, False)
+                return integrations.complete(prepared, settings)
+            return {"answer": generate(store, run, send)}
 
+    assistant_api.install(app, admin, assistant)
     return app

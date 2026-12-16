@@ -327,7 +327,7 @@ function projects(silent=false) {
   return view("projects","Проекты",async poll => {
     const sites = await api("/api/projects");
     const running = sites.filter(s => s.active_run).length;
-    const header = row(heading("Проекты","Проверки сайтов и отчёты для заказчиков."),admin() && createButton());
+    const header = row(heading("Проекты",admin() ? "Откройте сайт, чтобы продолжить диалог с ИИ и проверить задачи." : "Проверки сайтов и отчёты."),admin() && createButton());
     if (!sites.length) {
       const empty = div("welcome", div("intro",el("span","mark",icon("pulse")),
         el("h2","",admin() ? "Начните с первого сайта" : "Ожидаем первый проект"),
@@ -354,7 +354,7 @@ function projects(silent=false) {
 }
 function createProject() {
   return view("projects","Новый проект",async () => [
-    back(),heading("Новый проект","Сначала сохраните проект, затем запустите проверку на вкладке «Обзор»."),
+    back(),heading("Новый проект","Сохраните сайт и запустите первую проверку. У каждого проекта свой чат, память и план работ."),
     await editor({})]);
 }
 async function editor(site) {
@@ -383,7 +383,7 @@ async function editor(site) {
     el("label","field","Заказчик",select,small(site.client_id ? "Проект уже закреплён за заказчиком." : "Создать кабинет можно в разделе «Заказчики». Привязка даёт доступ ко всей истории и не меняется.")),
     field("Страниц за проверку","limit",{type:"number",min:1,max:20,value:site.limit ?? 8},"От 1 до 20 страниц."),
     el("label","check",daily,"Ежедневный мониторинг"),
-    field("Час запуска по Москве","hour",{type:"number",min:0,max:23,value:site.hour ?? 9},"От 0 до 23. Автоматические проверки не запускают платные запросы к ИИ."));
+    field("Час запуска по Москве","hour",{type:"number",min:0,max:23,value:site.hour ?? 9},"От 0 до 23. Запрос к ИИ после проверки включается отдельно в настройках автоплана."));
   return div("split",panel(h2("Параметры сайта"),f),panel(h2("Как работает проверка"),
     p("Приложение проверяет доступность страниц, карту сайта и метаданные, затем добавляет отчёт в историю проекта."),
     p("Для мониторинга оставьте приложение запущенным. Время следующего старта смотрите в обзоре."),
@@ -403,7 +403,7 @@ async function integrations(site) {
       if (!Object.keys(patch).length) throw new Error("Изменений нет.");
       if (!config[key] && !patch[key]) throw new Error("Укажите ключ или токен.");
       await api(endpoint,patch);
-      notify(title + " · данные сохранены. Выполните проверку на вкладке «Обзор».");
+      notify(title + (key === "key" ? " · настройки сохранены. Откройте ИИ-помощника." : " · данные сохранены. Запустите проверку."));
       refresh();
     },...items,secret);
     function refresh() {
@@ -412,7 +412,7 @@ async function integrations(site) {
     if (config[key]) f.append(button("Удалить ключ",async () => {
       if (!confirm("Удалить ключ для «" + title + "»? Старые отчёты сохранятся.")) return;
       await api(endpoint,{[key]:""});
-      notify("Ключ удалён.");
+      notify(key === "key" ? "Ключ удалён. Автоплан выключен." : "Ключ удалён.");
       refresh();
     },"danger"));
     return panel(row(h2(title),config[key] ? pill("Ключ сохранён","green") : pill("Нет ключа")),p(text),f);
@@ -425,7 +425,7 @@ async function integrations(site) {
       service("Яндекс Вебмастер","Статистика сайта в поиске Яндекса.","wm_token","OAuth-токен Вебмастера"),
       service("Яндекс Метрика","Переходы из поиска за 28 полных дней.","metrika_token","OAuth-токен Метрики",[
         field("Номер счётчика","counter_id",{value:config.counter_id || "",maxLength:18,pattern:"[1-9][0-9]{0,17}",inputMode:"numeric"})]),
-      service("Yandex AI Studio","План работ по отдельному запросу из отчёта.","key","API-ключ AI Studio",[
+      service("Yandex AI Studio","Чат, планирование и отчёты. Платный автоплан включается отдельно.","key","API-ключ AI Studio",[
         field("Идентификатор каталога (Folder ID)","folder",{value:config.folder || "",maxLength:100,spellcheck:false}),
         field("Модель","model",{value:config.model || "yandexgpt-5.1",maxLength:100,spellcheck:false},"Имя без gpt:// и каталога.")])));
 }
@@ -457,23 +457,33 @@ async function briefEditor(site) {
   return div("split",panel(h2("Бриф для ИИ"),p("Заполните только известные сведения. Можно использовать обычный текст или Markdown."),editor),
     panel(h2("Что важно для плана"),p("Укажите, кому нужен сайт, какое действие важно и по каким данным вы оцените результат."),
       p("Добавьте приоритетные страницы, ограничения и даты недавних изменений. Отделите подтверждённые факты от предположений."),
-      h3("Кто увидит сведения"),p("При генерации текущий бриф уйдёт в AI Studio даже для старого отчёта. Ответ увидит заказчик. Не добавляйте пароли, контакты людей или внутренние сведения."),
-      p("На вкладке «Обзор» нажмите «Что увидит ИИ», чтобы проверить данные до отправки.")));
+      h3("Кто увидит сведения"),p("Текущий бриф поступает в AI Studio вместе с запросами чата и генерацией планов. Заказчик видит план из «Обзора». Личный чат и память доступны только администратору."),
+      p("Проверьте данные через «Что получит ИИ» в чате. Не добавляйте пароли, контакты людей или внутренние сведения.")));
 }
 
-function project(id, tab="overview", runId=null, silent=false) {
+function project(id, tab=admin() ? "assistant" : "overview", runId=null, silent=false, seed="") {
   return view("projects","Проект",async poll => {
     const site = await api(urlFor(id));
     const tabs = [["overview","Обзор","grid"],["history","История","clock"]];
-    if (admin()) tabs.push(["brief","Бриф для ИИ","plan"],["config","Интеграции","link"],["settings","Настройки","settings"]);
+    if (admin()) {
+      tabs.unshift(["assistant","ИИ-помощник","spark"]);
+      tabs.push(["brief","Бриф для ИИ","plan"],["apply","Правка HTML","report"],["config","Интеграции","link"],["settings","Настройки","settings"]);
+    }
     const tabsBar = div("tabs",...tabs.map(([key, label, glyph]) =>
       button(label,() => project(id,key), key === tab ? "chosen" : "", glyph)));
     const header = row(heading(site.name,site.site + "  ·  " + site.region));
+    if (admin() && tab === "assistant") {
+      const help = seoLink("Как работать с ИИ");
+      help.href = "/assistant-guide";
+      header.append(help);
+    }
     if (admin() && tab === "overview" && !runId && !site.active_run) header.append(button("Запустить проверку",async () => {
       await api(urlFor(id) + "/runs",{});
-      project(id);
+      project(id,"overview");
     },"primary","pulse"));
     const content = [back(),header,tabsBar];
+    if (tab === "assistant" && admin()) return [...content,await assistantView(site,poll,seed)];
+    if (tab === "apply" && admin()) return [...content,htmlEditor(site,seed)];
     if (tab === "brief" && admin()) return [...content,await briefEditor(site)];
     if (tab === "config" && admin()) return [...content,await integrations(site)];
     if (tab === "settings" && admin()) return [...content,await editor(site)];
@@ -633,7 +643,10 @@ function reportView(run,prev) {
   const tasks = panel(row(h2("План работ"),pill(r.tasks.length)));
   for (const [index,t] of r.tasks.entries()) {
     const tag = pill(["","Сначала","Далее","Позже"][t.priority],["","orange","blue",""][t.priority]);
-    tasks.append(disclosure(t.title,tag,[p(t.detail),...t.evidence.map(e => div("evidence",e))],index === 0));
+    const items = [p(t.detail),...t.evidence.map(e => div("evidence",e))];
+    if (admin() && run.project_id) items.push(button("Спросить ИИ",() => project(run.project_id,"assistant",null,false,
+      ("В отчёте №" + run.id + " от " + fmt(r.date) + " есть задача «" + t.title + "». Объясни, как её решить и проверить результат.\n" + t.evidence.slice(0,2).join("\n")).slice(0,3000)),"screen subtle","spark"));
+    tasks.append(disclosure(t.title,tag,items,index === 0));
   }
   const technical = panel(h2("Версии главной"));
   for (const v of r.variants) technical.append(div("technical",row(el("span","",v.url),pill(v.code || "—",v.code === 200 ? "green" : "")),
