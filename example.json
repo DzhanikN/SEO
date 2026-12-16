@@ -1,0 +1,109 @@
+{
+  "site": "https://example.org/",
+  "region": "Без привязки к региону",
+  "date": "2026-01-20T12:00:00+03:00",
+  "variants": [
+    {
+      "url": "https://example.org/",
+      "code": 200,
+      "target": "https://example.org/",
+      "final": 200
+    },
+    {
+      "url": "https://www.example.org/",
+      "code": 301,
+      "target": "https://example.org/",
+      "final": 200
+    },
+    {
+      "url": "http://example.org/",
+      "code": 301,
+      "target": "https://example.org/",
+      "final": 200
+    },
+    {
+      "url": "http://www.example.org/",
+      "code": 301,
+      "target": "https://example.org/",
+      "final": 200
+    }
+  ],
+  "maps": [
+    {
+      "url": "https://example.org/sitemap.xml",
+      "count": 3,
+      "kind": "urlset"
+    }
+  ],
+  "pages": [
+    {
+      "url": "https://example.org/",
+      "code": 200,
+      "title": "Библиотека материалов",
+      "h1": [
+        "Библиотека"
+      ],
+      "canonical": "https://example.org/",
+      "directives": "",
+      "description": "",
+      "mapped": true
+    },
+    {
+      "url": "https://example.org/guide",
+      "code": 200,
+      "title": "С чего начать",
+      "h1": [
+        "С чего начать"
+      ],
+      "canonical": "https://example.org/guide",
+      "directives": "robots: noindex",
+      "description": "",
+      "mapped": true
+    },
+    {
+      "url": "https://example.org/archive",
+      "code": 200,
+      "title": "Архив публикаций",
+      "h1": [
+        "Архив"
+      ],
+      "canonical": "https://example.org/archive",
+      "directives": "",
+      "description": "",
+      "mapped": true
+    }
+  ],
+  "tasks": [
+    {
+      "priority": 1,
+      "title": "Проверить запрет индексации",
+      "detail": "Уточнить, предназначено ли руководство для поиска. Если да, согласовать снятие запрета и проверить страницу после публикации.",
+      "evidence": [
+        "https://example.org/guide · robots: noindex"
+      ]
+    },
+    {
+      "priority": 2,
+      "title": "Проверить присутствие в поиске",
+      "detail": "Сверить статусы важных страниц в кабинетах поисковых систем.",
+      "evidence": [
+        "Данных о присутствии в поиске пока нет."
+      ]
+    }
+  ],
+  "notes": [
+    "Учебный пример. Адреса и результаты условны."
+  ],
+  "robots": [
+    {
+      "url": "https://example.org/robots.txt",
+      "code": 200,
+      "maps": [
+        "https://example.org/sitemap.xml"
+      ]
+    }
+  ],
+  "listed": 3,
+  "limit": 8,
+  "tilda": false
+}

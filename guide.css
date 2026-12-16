@@ -1,0 +1,21 @@
+*{box-sizing:border-box}body{margin:0;background:#f4f7f5;color:#183531;font:16px/1.65 "Segoe UI",Arial,sans-serif;overflow-wrap:anywhere}main{width:min(890px,96%);margin:28px auto;background:white;padding:clamp(18px,5vw,56px);border-radius:16px;border:1px solid #d5e1db}h1,h2,h3{line-height:1.22}h2{margin-top:38px;border-top:1px solid #dde5e1;padding-top:26px}a{color:#126758;text-underline-offset:3px}code,pre,blockquote{background:#edf5f0;padding:3px 5px;border-radius:5px}blockquote,pre{margin:1em 0;padding:16px}pre{white-space:pre-wrap}li{margin-bottom:8px}table{display:block;overflow:auto;border-collapse:collapse}td,th{border:1px solid #d7e1dc;text-align:left;padding:8px}th{background:#edf5f0}@media print{body{font-size:11pt}main{padding:0;border:0;margin:0;width:auto}main>a:first-child{display:none}h2,h3{break-after:avoid}}
+body.primer{background:#f1f5f3}
+.primer main{max-width:860px;padding:0;overflow:hidden}
+.primer header{padding:36px 7%;background:#103b33;color:white}
+.primer .kicker{color:#c7f58c;font-weight:600;font-size:.9em}
+.primer h1{font-size:clamp(30px,5vw,44px);margin:.45em 0 .25em;letter-spacing:-.035em}
+.primer header p{font-size:1.08em;color:#e8f3ef;margin:0 0 24px}
+.primer nav{display:flex;flex-wrap:wrap;gap:10px 22px;font-size:.93em}
+.primer nav a{color:#c7f58c;font-weight:600}
+.primer h2{border:0;margin:0 0 .75em;padding:0;letter-spacing:-.025em;font-size:clamp(23px,4vw,29px)}
+.primer h3{margin:1.3em 0 .45em;font-size:1.14em}
+.primer section{padding:32px 7%;border-top:1px solid #dfe8e3}
+.primer p{margin:.6em 0}
+.primer ol{padding-left:1.35em}
+.primer li{margin-bottom:.85em;padding-left:6px}
+.primer li::marker,.primer dt{font-weight:700;color:#136958}
+.primer aside{background:#eaf5ee;border-left:4px solid #167860;padding:16px 20px;margin:24px 0 0;border-radius:0 12px 12px 0}
+.primer dl{display:grid;grid-template-columns:30% 1fr;gap:0 18px;margin-bottom:0}
+.primer dt,.primer dd{margin:0;padding:11px 0;border-top:1px solid #dfe8e3}
+@media(max-width:600px){.primer main{margin:0;width:100%;border:0;border-radius:0}.primer dl{display:block}.primer dd{border:0;padding-top:0}.primer dt{padding-bottom:4px}}
+@media print{.primer main{max-width:none;overflow:visible}.primer header,.primer section{padding:12px 0;background:white;color:#183531}.primer header p,.primer .kicker{color:#183531}.primer nav{display:none}.primer aside,.primer article,.primer li,.primer dd{break-inside:avoid}.primer dt{break-after:avoid}}
