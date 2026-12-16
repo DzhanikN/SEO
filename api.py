@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hmac
+import html
 import re
 import threading
 import time
@@ -26,6 +27,8 @@ from monitor import Monitor, context, generate
 from storage import SESSION_HOURS, Store
 
 ROOT = Path(__file__).resolve().parent
+# Allow escaped Unicode in multi-field task forms. Keep Caddyfile in sync.
+MAX_JSON_BYTES = 32_768
 
 
 class Input(BaseModel):
@@ -151,7 +154,7 @@ def create_app(store: Store, origin: str, setup_code: str, worker=None, backgrou
             if request.headers.get("content-type", "").split(";")[0].strip() != "application/json":
                 return failure(415, "Ожидается формат JSON.")
             size = request.headers.get("content-length", "")
-            if not size.isdigit() or len(size) > 5 or int(size) > 16384:
+            if not size.isascii() or not size.isdigit() or len(size) > 5 or int(size) > MAX_JSON_BYTES:
                 return failure(413, "Уменьшите размер запроса.")
         response = await call_next(request)
         response.headers.update({
@@ -239,7 +242,7 @@ def create_app(store: Store, origin: str, setup_code: str, worker=None, backgrou
         body = markdown.markdown(text, extensions=["tables", "fenced_code", "sane_lists"])
         return HTMLResponse('<!doctype html><html lang="ru"><meta charset="utf-8">'
                             '<meta name="viewport" content="width=device-width,initial-scale=1">'
-                            f'<title>{title} · Индекс</title><link rel="stylesheet" href="/guide.css">'
+                            f'<title>{html.escape(title)} · Индекс</title><link rel="stylesheet" href="/guide.css">'
                             '<main><a href="/">← Вернуться в кабинет</a>' + body + '</main></html>')
 
     @app.get("/guide")

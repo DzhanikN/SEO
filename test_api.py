@@ -133,6 +133,22 @@ class ApplicationTests(unittest.TestCase):
         self.assertEqual(self.db.run(rid)["error"],"Недоступно")
         self.assertEqual([r["status"] for r in self.db.runs(pid)],["failed","done"])
 
+    def test_json_bytes_and_brief_characters(self):
+        pid = self.db.save_project(self.data)["id"]
+        path = f"/api/projects/{pid}/brief"
+
+        def send(body):
+            return self.admin.post(path, content=body, headers={"Content-Type": "application/json"})
+
+        for escaped in (True, False):
+            for length, status in ((3000, 200), (3001, 422)):
+                with self.subTest(escaped=escaped, length=length):
+                    body = json.dumps({"text": "я" * length}, ensure_ascii=escaped).encode("utf-8")
+                    self.assertEqual(send(body).status_code, status)
+        body = b'{"text":"valid"}'.ljust(32768)
+        self.assertEqual(send(body).status_code, 200)
+        self.assertEqual(send(body + b" ").status_code, 413)
+
     @patch("integrations.http.client.HTTPSConnection")
     def test_brief_preview_and_history_scope(self, network):
         client, uid = self.customer("visitor")

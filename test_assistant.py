@@ -57,7 +57,9 @@ class AssistantTests(unittest.TestCase):
         return rid
 
     def state(self):
-        return self.admin.get(self.base).raise_for_status().json()
+        response = self.admin.get(self.base)
+        response.raise_for_status()
+        return response.json()
 
     def test_isolated_chat_and_preview(self):
         self.assertFalse(self.state()["settings"]["auto"])
@@ -224,7 +226,9 @@ class AssistantTests(unittest.TestCase):
         self.assertEqual(self.admin.get("/assistant-guide").status_code, 403)
         for endpoint in ("chat", "memory", "preview", "settings", "clear", "tasks", "competitors", f"tasks/{tid}"):
             self.post(endpoint, 403)
-        client_run = self.admin.get(f"/api/runs/{rid}").raise_for_status().text
+        run_response = self.admin.get(f"/api/runs/{rid}")
+        run_response.raise_for_status()
+        client_run = run_response.text
         for value in (KEY, "Короткий текст страницы", "приватное сообщение", REPLY["answer"]):
             self.assertNotIn(value, client_run)
 

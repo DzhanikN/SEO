@@ -10,7 +10,7 @@ app.py api.py monitor.py storage.py audit.py integrations.py
 assistant_api.py assistant_engine.py assistant_prompt.py verification.py workspace_store.py
 assistant.js assistant.css html_editor.js
 index.html ui.css ui.js guide.css example.json
-Dockerfile .dockerignore compose.yaml Caddyfile
+Dockerfile .dockerignore compose.yaml Caddyfile .env.example
 docs/API.md docs/SERVER.md docs/STORAGE.md docs/UI.md docs/YANDEX.md docs/SEO.html
 docs/ASSISTANT.md docs/WORKSPACE_STORE.md docs/VERIFICATION.md llm/ASSISTANT.md
 llm/__init__.py llm/README.md llm/ROLE.md llm/EVIDENCE.md llm/STRATEGY.md llm/OUTPUT.md llm/BRIEF.md
